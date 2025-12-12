@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dữ Liệu Gia Đình Em - Bài 21</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes bounceShort {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-short {
+            animation: bounceShort 1s infinite;
+        }
+        
+        /* Custom Scrollbar for hidden feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 h-screen w-full overflow-hidden flex flex-col">
+
+    <!-- Header (Hidden on Welcome/Finish) -->
+    <div id="header" class="hidden h-14 bg-white shadow-sm flex items-center justify-between px-6 z-10 relative flex-none">
+        <span class="font-bold text-orange-600 flex items-center gap-2 text-lg">
+            <i data-lucide="home" class="w-5 h-5"></i> Bài tập ở nhà
+        </span>
+        <div class="flex gap-2">
+            <div id="dot-1" class="w-3 h-3 rounded-full bg-gray-300 transition-colors duration-300"></div>
+            <div id="dot-2" class="w-3 h-3 rounded-full bg-gray-300 transition-colors duration-300"></div>
+            <div id="dot-3" class="w-3 h-3 rounded-full bg-gray-300 transition-colors duration-300"></div>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div id="app" class="flex-1 relative overflow-y-auto">
+        <!-- Content will be injected here by JavaScript -->
+    </div>
+
+    <!-- Modal Container -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/50 items-center justify-center z-50 p-4 opacity-0 transition-opacity duration-300">
+        <!-- Modal content injected here -->
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        const fruits = [
+            { id: 'apple', label: 'Táo', icon: '🍎', color: 'bg-red-50 border-red-300' },
+            { id: 'banana', label: 'Chuối', icon: '🍌', color: 'bg-yellow-50 border-yellow-300' },
+            { id: 'orange', label: 'Cam', icon: '🍊', color: 'bg-orange-50 border-orange-300' }
+        ];
+
+        let state = {
+            stage: 'welcome', // welcome, warmup, collect, record, finish
+            members: [
+                { id: 1, name: 'Người thân 1', role: 'Bố/Ông', choice: null },
+                { id: 2, name: 'Người thân 2', role: 'Mẹ/Bà', choice: null },
+                { id: 3, name: 'Người thân 3', role: 'Anh/Chị', choice: null },
+                { id: 4, name: 'Người thân 4', role: 'Em/Khác', choice: null },
+            ],
+            warmupVoted: null,
+            answers: {
+                apple: { count: 0, tally: 0, icon: 0 },
+                banana: { count: 0, tally: 0, icon: 0 },
+                orange: { count: 0, tally: 0, icon: 0 }
+            },
+            activeTab: 'count', // count, tally, icon
+            showResult: false,
+            isCorrect: false
+        };
+
+        // --- DOM ELEMENTS ---
+        const app = document.getElementById('app');
+        const header = document.getElementById('header');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const dots = [document.getElementById('dot-1'), document.getElementById('dot-2'), document.getElementById('dot-3')];
+
+        // --- RENDER FUNCTIONS ---
+
+        function updateHeader() {
+            if (state.stage === 'welcome' || state.stage === 'finish') {
+                header.classList.add('hidden');
+                header.classList.remove('flex');
+            } else {
+                header.classList.remove('hidden');
+                header.classList.add('flex');
+                
+                // Update dots
+                const stageIndex = ['warmup', 'collect', 'record'].indexOf(state.stage);
+                dots.forEach((dot, idx) => {
+                    if (idx <= stageIndex) {
+                        dot.classList.remove('bg-gray-300');
+                        dot.classList.add('bg-orange-500');
+                    } else {
+                        dot.classList.remove('bg-orange-500');
+                        dot.classList.add('bg-gray-300');
+                    }
+                });
+            }
+        }
+
+        function renderWelcome() {
+            app.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-full bg-gradient-to-b from-orange-100 to-yellow-100 p-8 text-center animate-fade-in">
+                    <div class="bg-white p-8 rounded-3xl shadow-xl max-w-lg w-full border-4 border-orange-400">
+                        <div class="text-6xl mb-4">🏡</div>
+                        <h1 class="text-3xl font-bold text-orange-600 mb-2">Dữ Liệu Gia Đình Em</h1>
+                        <p class="text-gray-600 mb-6 text-lg">Bài tập về nhà: Phóng viên nhí</p>
+                        <div class="space-y-3 mb-8 text-left bg-orange-50 p-4 rounded-xl">
+                            <p class="flex items-center gap-3">🍎 <span class="font-medium">Bước 1: Em thích quả gì?</span></p>
+                            <p class="flex items-center gap-3">👨‍👩‍👧‍👦 <span class="font-medium">Bước 2: Hỏi người thân (Bố, Mẹ...)</span></p>
+                            <p class="flex items-center gap-3">📝 <span class="font-medium">Bước 3: Ghi chép kết quả</span></p>
+                        </div>
+                        <button onclick="setStage('warmup')" class="w-full py-4 bg-green-500 hover:bg-green-600 text-white rounded-2xl font-bold text-xl shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2">
+                            <i data-lucide="play" fill="currentColor"></i> Bắt đầu ngay!
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderWarmup() {
+            const isVoted = state.warmupVoted !== null;
+            
+            let buttonsHtml = fruits.map(item => `
+                <button onclick="handleWarmupVote('${item.id}')" ${isVoted ? 'disabled' : ''} 
+                    class="p-6 rounded-2xl border-4 transition-all transform duration-300 flex flex-col items-center
+                    ${state.warmupVoted === item.id 
+                        ? 'bg-green-100 border-green-500 scale-110' 
+                        : 'bg-gray-50 border-transparent hover:bg-orange-50 hover:scale-105'}">
+                    <div class="text-6xl mb-2">${item.icon}</div>
+                    <div class="font-bold text-gray-700">${item.label}</div>
+                </button>
+            `).join('');
+
+            app.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-full bg-yellow-50 p-4 animate-fade-in">
+                    <h2 class="text-2xl font-bold text-orange-600 mb-8 text-center">Hoạt động 1: Sở thích của em 🙋</h2>
+                    <div class="bg-white p-6 rounded-2xl shadow-lg w-full max-w-2xl text-center">
+                        <p class="text-xl mb-6 font-medium">Em thích ăn quả nào nhất?</p>
+                        <div class="grid grid-cols-3 gap-4">
+                            ${buttonsHtml}
+                        </div>
+                        <div class="h-16 mt-6 flex items-center justify-center">
+                            ${isVoted ? '<div class="animate-bounce text-green-600 font-bold text-xl">Tuyệt vời! Bây giờ hãy đi hỏi cả nhà nhé!</div>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCollection() {
+            const isComplete = state.members.filter(m => m.choice !== null).length >= 2;
+
+            let membersHtml = state.members.map(member => {
+                const choiceIcon = member.choice ? fruits.find(f => f.id === member.choice).icon : null;
+                return `
+                <button onclick="openModal(${member.id})" 
+                    class="relative flex flex-col items-center justify-between p-4 rounded-xl border-2 transition-all h-40 w-full
+                    ${member.choice ? 'bg-green-50 border-green-400' : 'bg-white border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50'}">
+                    <div class="text-sm font-bold text-gray-400 uppercase mb-1">${member.role}</div>
+                    <div class="flex-1 flex items-center justify-center">
+                        ${member.choice 
+                            ? `<span class="text-5xl animate-bounce-short">${choiceIcon}</span>` 
+                            : `<i data-lucide="user" class="w-10 h-10 text-gray-300"></i>`}
+                    </div>
+                    <div class="mt-2 text-xs font-bold text-gray-500 bg-white px-2 py-1 rounded-full shadow-sm">
+                        ${member.choice ? 'Đã chọn' : 'Bấm để chọn'}
+                    </div>
+                </button>
+                `;
+            }).join('');
+
+            app.innerHTML = `
+                <div class="flex flex-col min-h-full bg-blue-50 p-4 animate-fade-in">
+                    <div class="max-w-3xl mx-auto w-full">
+                        <h2 class="text-2xl font-bold text-blue-600 mb-4 text-center">Hoạt động 2: Phỏng vấn gia đình 🎤</h2>
+                        
+                        <div class="bg-white p-6 rounded-2xl shadow-lg mb-6">
+                            <p class="text-lg mb-6 text-center text-gray-700">
+                                Em hãy chạy đi hỏi người thân câu này nhé:<br/>
+                                <span class="font-bold text-blue-600 text-xl">"Mọi người thích ăn quả nào nhất?"</span><br/>
+                                <span class="text-sm text-gray-500">(Sau đó bấm vào hình bên dưới để chọn giúp người thân)</span>
+                            </p>
+                            
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+                                ${membersHtml}
+                            </div>
+                        </div>
+
+                        ${isComplete ? `
+                        <div class="text-center animate-fade-in pb-8">
+                            <p class="text-lg font-bold text-purple-600 mb-3">Em đã hỏi xong rồi đúng không?</p>
+                            <button onclick="setStage('record')" class="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 mx-auto transition transform hover:scale-105">
+                                Đi tổng hợp kết quả <i data-lucide="arrow-right"></i>
+                            </button>
+                        </div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRecording() {
+            // Render collected data bubbles
+            const collectedHtml = state.members.filter(m => m.choice).map(d => `
+                <div class="flex flex-col items-center bg-gray-50 p-2 rounded-lg border w-20 animate-fade-in">
+                    <span class="text-xs text-gray-500 truncate w-full text-center">${d.role}</span>
+                    <span class="text-2xl mt-1">${fruits.find(f => f.id === d.choice).icon}</span>
+                </div>
+            `).join('');
+
+            // Render Input Rows
+            const rowsHtml = fruits.map(f => {
+                const answer = state.answers[f.id];
+                let displayContent = '';
+                
+                if (state.activeTab === 'count') {
+                    displayContent = `<span class="text-3xl font-mono font-bold text-gray-800">${answer.count}</span>`;
+                } else if (state.activeTab === 'tally') {
+                    displayContent = renderTallySVG(answer.tally);
+                } else {
+                    // Icon
+                    if (answer.icon === 0) displayContent = `<span class="text-gray-300 text-sm">Trống</span>`;
+                    else {
+                        displayContent = `<div class="flex flex-wrap justify-center gap-1">
+                            ${Array(answer.icon).fill(`<span class="text-xl">${f.icon}</span>`).join('')}
+                        </div>`;
+                    }
+                }
+
+                return `
+                <div class="flex items-center p-3 sm:p-4 rounded-xl border-2 ${f.color} transition-all">
+                    <div class="w-12 sm:w-16 text-3xl sm:text-4xl text-center mr-2 sm:mr-4">${f.icon}</div>
+                    <div class="flex items-center gap-2 sm:gap-4 bg-white p-2 rounded-lg shadow-inner flex-1 justify-between">
+                        <button onclick="adjustAnswer('${f.id}', -1)" class="w-8 h-8 sm:w-10 sm:h-10 bg-red-100 text-red-500 rounded-full font-bold hover:bg-red-200 text-lg sm:text-xl flex items-center justify-center active:bg-red-300">-</button>
+                        <div class="flex-1 text-center min-h-[40px] flex items-center justify-center overflow-hidden">
+                            ${displayContent}
+                        </div>
+                        <button onclick="adjustAnswer('${f.id}', 1)" class="w-8 h-8 sm:w-10 sm:h-10 bg-green-100 text-green-500 rounded-full font-bold hover:bg-green-200 text-lg sm:text-xl flex items-center justify-center active:bg-green-300">+</button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            // Result Area
+            let resultHtml = '';
+            if (!state.showResult) {
+                resultHtml = `
+                    <button onclick="checkAnswers()" class="px-8 py-3 bg-blue-500 text-white font-bold rounded-xl shadow-lg hover:bg-blue-600 flex items-center gap-2 mx-auto transition transform hover:scale-105">
+                        <i data-lucide="check"></i> Kiểm tra
+                    </button>`;
+            } else {
+                if (state.isCorrect) {
+                    resultHtml = `
+                        <div class="bg-green-100 text-green-700 p-4 rounded-xl border border-green-300 flex flex-col items-center animate-fade-in">
+                            <span class="text-4xl mb-2">🌟 Giỏi quá!</span>
+                            <p class="font-bold">Em đã ghi đúng kết quả của gia đình rồi.</p>
+                            <button onclick="setStage('finish')" class="mt-4 px-6 py-2 bg-green-600 text-white rounded-lg font-bold shadow hover:bg-green-700">
+                                Hoàn thành
+                            </button>
+                        </div>`;
+                } else {
+                    resultHtml = `
+                        <div class="bg-orange-100 text-orange-700 p-4 rounded-xl border border-orange-300 animate-fade-in text-center">
+                            <p class="font-bold">Chưa khớp với kết quả khảo sát.</p>
+                            <p class="text-sm">Hãy nhìn lại bảng kết quả phía trên nhé!</p>
+                            <button onclick="retryCheck()" class="mt-2 text-sm underline font-bold hover:text-orange-900">Thử lại</button>
+                        </div>`;
+                }
+            }
+
+            app.innerHTML = `
+                <div class="flex flex-col min-h-full bg-purple-50 p-4 animate-fade-in">
+                    <div class="max-w-4xl mx-auto w-full">
+                        <h2 class="text-2xl font-bold text-purple-600 mb-2 text-center">Hoạt động 3: Sổ tay ghi chép 📒</h2>
+                        
+                        <!-- Data Reference -->
+                        <div class="bg-white p-4 rounded-xl shadow-sm mb-6 border-2 border-purple-200">
+                            <p class="text-sm font-bold text-gray-500 mb-3 uppercase tracking-wide text-center">Kết quả em vừa hỏi được:</p>
+                            <div class="flex flex-wrap justify-center gap-3">
+                                ${collectedHtml.length > 0 ? collectedHtml : '<p class="text-gray-400 italic">Chưa có dữ liệu</p>'}
+                            </div>
+                        </div>
+
+                        <!-- Tabs -->
+                        <div class="flex gap-2 mb-4">
+                            ${['count', 'tally', 'icon'].map(t => `
+                                <button onclick="setTab('${t}')" 
+                                    class="flex-1 py-3 rounded-t-xl font-bold flex items-center justify-center gap-2 transition-colors
+                                    ${state.activeTab === t ? 'bg-white text-blue-600 shadow-sm' : 'bg-gray-200 text-gray-500 hover:bg-gray-300'}">
+                                    <i data-lucide="${t === 'count' ? 'hash' : t === 'tally' ? 'activity' : 'smile'}"></i> 
+                                    ${t === 'count' ? 'Số đếm' : t === 'tally' ? 'Vạch kiểm' : 'Hình tượng'}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <!-- Input Area -->
+                        <div class="bg-white p-6 rounded-b-xl rounded-tr-xl shadow-xl">
+                            <div class="grid grid-cols-1 gap-6">
+                                ${rowsHtml}
+                            </div>
+                            <div class="mt-8 pb-8">
+                                ${resultHtml}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCompletion() {
+            app.innerHTML = `
+                <div class="flex flex-col items-center justify-center min-h-full bg-gradient-to-tr from-orange-400 to-yellow-500 text-white p-8 animate-fade-in">
+                    <div class="bg-white/20 backdrop-blur-md p-10 rounded-3xl text-center border-4 border-white/50 shadow-2xl">
+                        <div class="text-8xl mb-6 animate-bounce">🏠</div>
+                        <h1 class="text-3xl font-bold mb-4">Bài tập về nhà hoàn tất!</h1>
+                        <p class="text-xl mb-8">Em đã thu thập và ghi chép dữ liệu rất tốt.</p>
+                        
+                        <div class="flex gap-4 justify-center">
+                            <button onclick="resetApp()" class="px-8 py-3 bg-white text-orange-600 rounded-xl font-bold shadow-lg hover:bg-gray-100 flex items-center gap-2 transition transform hover:scale-105">
+                                <i data-lucide="refresh-ccw"></i> Làm lại
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderModal() {
+            if (!document.getElementById('modal-overlay').classList.contains('flex')) return;
+            // The modal content is static based on fruits, but logic needs to know which member ID
+        }
+
+        // --- LOGIC HELPERS ---
+
+        function setStage(newStage) {
+            state.stage = newStage;
+            updateHeader();
+            render();
+        }
+
+        function render() {
+            if (state.stage === 'welcome') renderWelcome();
+            else if (state.stage === 'warmup') renderWarmup();
+            else if (state.stage === 'collect') renderCollection();
+            else if (state.stage === 'record') renderRecording();
+            else if (state.stage === 'finish') renderCompletion();
+            
+            // Re-initialize icons
+            lucide.createIcons();
+        }
+
+        // Warmup Logic
+        function handleWarmupVote(id) {
+            state.warmupVoted = id;
+            renderWarmup(); // Re-render to show selection
+            setTimeout(() => {
+                setStage('collect');
+            }, 1500);
+        }
+
+        // Collection Logic (Modal)
+        let currentEditingMemberId = null;
+
+        function openModal(memberId) {
+            currentEditingMemberId = memberId;
+            const modal = document.getElementById('modal-overlay');
+            const memberRole = state.members.find(m => m.id === memberId).role;
+            
+            modal.innerHTML = `
+                <div class="bg-white p-6 rounded-3xl shadow-2xl max-w-sm w-full animate-fade-in transform scale-100 transition-transform">
+                    <h3 class="text-xl font-bold text-center mb-4">Người thân (${memberRole}) chọn quả gì?</h3>
+                    <div class="grid grid-cols-3 gap-4 mb-4">
+                        ${fruits.map(f => `
+                            <button onclick="selectFruitForMember('${f.id}')" class="flex flex-col items-center p-4 rounded-xl bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 active:scale-95 transition-transform">
+                                <span class="text-4xl mb-2">${f.icon}</span>
+                                <span class="font-bold text-gray-700">${f.label}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <button onclick="closeModal()" class="w-full py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-bold text-gray-600">
+                        Đóng
+                    </button>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            // Small delay to allow display:flex to apply before opacity transition
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.classList.add('opacity-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('modal-overlay');
+            modal.classList.remove('opacity-100');
+            modal.classList.add('opacity-0');
+            setTimeout(() => {
+                modal.classList.remove('flex');
+                modal.classList.add('hidden');
+                currentEditingMemberId = null;
+            }, 300);
+        }
+
+        function selectFruitForMember(fruitId) {
+            if (currentEditingMemberId !== null) {
+                const idx = state.members.findIndex(m => m.id === currentEditingMemberId);
+                state.members[idx].choice = fruitId;
+                renderCollection();
+                closeModal();
+            }
+        }
+
+        // Recording Logic
+        function setTab(tab) {
+            state.activeTab = tab;
+            state.showResult = false;
+            state.isCorrect = false;
+            renderRecording();
+        }
+
+        function adjustAnswer(fruitId, amount) {
+            if (state.showResult) return;
+            const currentVal = state.answers[fruitId][state.activeTab];
+            const newVal = Math.max(0, Math.min(10, currentVal + amount));
+            state.answers[fruitId][state.activeTab] = newVal;
+            renderRecording();
+        }
+
+        function checkAnswers() {
+            // Calculate actuals
+            const actuals = { apple: 0, banana: 0, orange: 0 };
+            state.members.forEach(m => {
+                if (m.choice) actuals[m.choice]++;
+            });
+
+            // Check
+            const isCorrect = fruits.every(f => 
+                state.answers[f.id][state.activeTab] === actuals[f.id]
+            );
+
+            state.isCorrect = isCorrect;
+            state.showResult = true;
+            renderRecording();
+        }
+
+        function retryCheck() {
+            state.showResult = false;
+            state.isCorrect = false;
+            renderRecording();
+        }
+
+        // Tally SVG Renderer
+        function renderTallySVG(count) {
+            if (count === 0) return '<span class="text-gray-300 text-sm">Chưa có</span>';
+            
+            const groups = Math.floor(count / 5);
+            const remainder = count % 5;
+            let html = '<div class="h-8 flex items-center gap-2 justify-center">';
+
+            // Groups of 5
+            for(let i=0; i<groups; i++) {
+                html += `
+                <svg width="40" height="30" class="inline-block">
+                    <line x1="5" y1="5" x2="5" y2="25" stroke="black" stroke-width="2" />
+                    <line x1="12" y1="5" x2="12" y2="25" stroke="black" stroke-width="2" />
+                    <line x1="19" y1="5" x2="19" y2="25" stroke="black" stroke-width="2" />
+                    <line x1="26" y1="5" x2="26" y2="25" stroke="black" stroke-width="2" />
+                    <line x1="2" y1="25" x2="30" y2="5" stroke="black" stroke-width="2" />
+                </svg>`;
+            }
+
+            // Remainder
+            if (remainder > 0) {
+                let lines = '';
+                for(let j=0; j<remainder; j++) {
+                    lines += `<line x1="${5 + j*7}" y1="5" x2="${5 + j*7}" y2="25" stroke="black" stroke-width="2" />`;
+                }
+                html += `<svg width="${remainder * 8 + 5}" height="30" class="inline-block">${lines}</svg>`;
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        // App Reset
+        function resetApp() {
+            state = {
+                stage: 'welcome',
+                members: [
+                    { id: 1, name: 'Người thân 1', role: 'Bố/Ông', choice: null },
+                    { id: 2, name: 'Người thân 2', role: 'Mẹ/Bà', choice: null },
+                    { id: 3, name: 'Người thân 3', role: 'Anh/Chị', choice: null },
+                    { id: 4, name: 'Người thân 4', role: 'Em/Khác', choice: null },
+                ],
+                warmupVoted: null,
+                answers: {
+                    apple: { count: 0, tally: 0, icon: 0 },
+                    banana: { count: 0, tally: 0, icon: 0 },
+                    orange: { count: 0, tally: 0, icon: 0 }
+                },
+                activeTab: 'count',
+                showResult: false,
+                isCorrect: false
+            };
+            updateHeader();
+            render();
+        }
+
+        // Init
+        render();
+
+    </script>
+</body>
+</html>
